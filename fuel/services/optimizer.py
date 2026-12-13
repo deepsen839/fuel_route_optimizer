@@ -6,7 +6,7 @@ from pyproj import Transformer
 from django.conf import settings
 from fuel.models import FuelStation
 MILE = 1609.344
-def _route_station_candidates(geometry):
+def _route_station_candidates(geometry, total_miles):
     # Project route and stations into CONUS Albers (meters) for reliable corridor filtering.
     line_ll = LineString(geometry["coordinates"])
     project = Transformer.from_crs("EPSG:4326", "EPSG:5070", always_xy=True).transform
@@ -32,7 +32,7 @@ def _route_station_candidates(geometry):
             collapsed.append(c)
     return collapsed
 def optimize_fuel(route_geometry, total_miles, max_range, mpg, starting_gallons):
-    stations = _route_station_candidates(route_geometry)
+    stations = _route_station_candidates(route_geometry, total_miles)
     # A station is usable only if it can be reached with the fuel currently in the tank.
     # The greedy optimal policy: if a cheaper station is reachable within full range,
     # buy only enough to reach it; otherwise buy enough to reach the farthest safe point.

@@ -50,6 +50,6 @@ OSRM_BASE_URL = os.getenv("OSRM_BASE_URL", "https://router.project-osrm.org").rs
 CENSUS_BENCHMARK = os.getenv("CENSUS_BENCHMARK", "Public_AR_Current")
 STATION_ROUTE_CORRIDOR_KM = float(os.getenv("STATION_ROUTE_CORRIDOR_KM", "8"))
 GEOCODER_USER_AGENT = (
-    "FuelRouteOptimizer/1.0 (fuel station route planning)"
+    "FuelRouteOptimizer/1.0 (your_actual_email@gmail.com)"
 )
 CENSUS_BENCHMARK = "Public_AR_Current"
