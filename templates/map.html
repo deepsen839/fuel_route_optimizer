@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Fuel Route Optimizer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        body {
+            font: 15px system-ui;
+            margin: 0;
+            background: #f5f7fb;
+            color: #172033
+        }
+
+        header {
+            padding: 18px 24px;
+            background: #10243a;
+            color: white
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 22px auto;
+            padding: 0 16px
+        }
+
+        .panel {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px #0001
+        }
+
+        form {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 12px;
+            align-items: end
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px
+        }
+
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccd3df;
+            border-radius: 8px
+        }
+
+        button {
+            padding: 12px 18px;
+            background: #1264a3;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer
+        }
+
+        #map {
+            height: 520px;
+            margin-top: 18px;
+            border-radius: 12px
+        }
+
+        #summary {
+            margin-top: 16px;
+            white-space: pre-wrap
+        }
+
+        .muted {
+            color: #667085;
+            font-size: 13px
+        }
+
+        @media(max-width:700px) {
+            form {
+                grid-template-columns: 1fr
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h2>Fuel Route Optimizer</h2>
+        <div>Cost-aware fuel stops · 500-mile range · 10 MPG default</div>
+    </header>
+    <main>
+        <section class="panel">
+            <form id="routeForm">
+                <div><label>Start (USA)</label><input id="start" value="New York, NY, USA" required></div>
+                <div><label>Finish (USA)</label><input id="finish" value="Philadelphia, PA, USA" required></div>
+                <button>Optimize route</button>
+            </form>
+            <p class="muted">Fuel station locations are used only after the one-time geocoding import has completed.</p>
+        </section>
+        <div id="summary" class="panel">Enter locations and optimize the route.</div>
+        <div id="map"></div>
+    </main>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map').setView([39.5, -98.35], 4);
+L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  {
+    attribution:
+      "Tiles &copy; Esri — Sources: Esri, HERE, Garmin, USGS, EPA, NPS",
+    maxZoom: 19
+  }
+).addTo(map);
+        let layers = []; function clear() { layers.forEach(x => map.removeLayer(x)); layers = [] }
+        document.getElementById('routeForm').addEventListener('submit', async e => {
+            e.preventDefault(); const out = document.getElementById('summary'); out.textContent = 'Calculating route and fuel stops…'; clear();
+            try {
+                const r = await fetch('/api/v1/route/optimize/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ start: { address: document.getElementById('start').value }, finish: { address: document.getElementById('finish').value }, vehicle: { max_range_miles: 500, miles_per_gallon: 10, starting_fuel_gallons: 50 } }) });
+                const d = await r.json(); if (!r.ok) throw new Error(d.detail || JSON.stringify(d)); const coords = d.route.geometry.coordinates.map(c => [c[1], c[0]]);
+                const line = L.polyline(coords, { color: '#1769aa', weight: 5 }).addTo(map); layers.push(line); map.fitBounds(line.getBounds(), { padding: [20, 20] });
+                d.fuel_stops.forEach((s, i) => { const m = L.marker([s.latitude, s.longitude]).bindPopup(`<b>${s.station_name}</b><br>${s.city}, ${s.state}<br>$${s.price_per_gallon.toFixed(3)}/gal<br>Buy ${s.gallons_to_purchase} gal · $${s.estimated_cost}`).addTo(map); layers.push(m) });
+                out.textContent = `Distance: ${d.route.distance_miles} miles\nFuel stops: ${d.fuel_stops.length}\nFuel consumed: ${d.fuel_summary.fuel_consumed_gallons} gal\nPurchased on route: ${d.fuel_summary.fuel_purchased_on_route_gallons} gal\nCost at recommended stops: $${d.fuel_summary.fuel_cost_on_route_usd.toFixed(2)}\n\n${d.fuel_stops.map((s, i) => `${i + 1}. ${s.station_name}, ${s.city}, ${s.state} — $${s.price_per_gallon.toFixed(3)}/gal; buy ${s.gallons_to_purchase} gal ($${s.estimated_cost})`).join('\n')}`;
+            } catch (err) { out.textContent = 'Error: ' + err.message }
+        });
+    </script>
+</body>
+
+</html>
